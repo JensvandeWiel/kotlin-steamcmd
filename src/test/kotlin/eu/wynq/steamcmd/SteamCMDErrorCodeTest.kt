@@ -1,12 +1,12 @@
+package eu.wynq.steamcmd
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SteamCMDErrorCodeTest {
     @Test
     fun `fromHexCode resolves known code ignoring case`() {
-        val code = fromHexCode("0x6a6")
-
-        assertEquals(SteamCMDErrorCode.CorruptedUpdateFiles, code)
+        assertEquals(SteamCMDErrorCode.CorruptedUpdateFiles, fromHexCode("0x6a6"))
     }
 
     @Test
@@ -26,17 +26,11 @@ class SteamCMDErrorCodeTest {
 
     @Test
     fun `fromHexCode trims whitespace`() {
-        val code = fromHexCode("  0x402  ")
-
-        assertEquals(SteamCMDErrorCode.SteamConnectionIssue, code)
+        assertEquals(SteamCMDErrorCode.SteamConnectionIssue, fromHexCode("  0x402  "))
     }
 
     @Test
     fun `fromHexCode resolves unknown code to UnknownError`() {
-        val code = fromHexCode("0xDEAD")
-
-        assertEquals(SteamCMDErrorCode.UnknownError, code)
+        assertEquals(SteamCMDErrorCode.UnknownError, fromHexCode("0xDEAD"))
     }
 }
-
-
