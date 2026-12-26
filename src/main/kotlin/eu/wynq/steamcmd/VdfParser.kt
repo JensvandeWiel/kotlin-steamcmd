@@ -14,11 +14,30 @@ object VdfParser {
 
     private fun tokenize(input: String): List<String> =
         TOKEN_REGEX.findAll(input).mapNotNull { match ->
-            val quoted = match.groups[1]?.value
-                ?.replace("\\\"", "\"")
-                ?.replace("\\\\", "\\")
-            quoted ?: match.groups[2]?.value
+            match.groups[1]?.value?.let(::unescape) ?: match.groups[2]?.value
         }.toList()
+
+    private fun unescape(raw: String): String {
+        if ('\\' !in raw) return raw
+        val out = StringBuilder(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val ch = raw[i]
+            if (ch == '\\' && i + 1 < raw.length) {
+                val next = raw[i + 1]
+                when (next) {
+                    '\\', '"' -> {
+                        out.append(next)
+                        i += 2
+                        continue
+                    }
+                }
+            }
+            out.append(ch)
+            i++
+        }
+        return out.toString()
+    }
 
     private fun parseObject(tokens: Iterator<String>): Map<String, Any> {
         val map = linkedMapOf<String, Any>()

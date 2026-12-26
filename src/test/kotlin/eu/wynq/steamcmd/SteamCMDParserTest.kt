@@ -122,4 +122,38 @@ class SteamCMDParserTest {
             SteamCMD.parseAppInfoOutput(2430930, listOf("No app info printed"))
         }
     }
+
+    @Test
+    fun `extractAppInfoBlock ignores braces inside quoted strings`() {
+        val sampleLines = listOf(
+            "\"2430930\"",
+            "{",
+            "    \"common\"",
+            "    {",
+            "        \"name\" \"Test {With Braces} \\\"quoted\\\"\"",
+            "    }",
+            "    \"depots\"",
+            "    {",
+            "        \"branches\"",
+            "        {",
+            "            \"public\"",
+            "            {",
+            "                \"buildid\" \"99999999\"",
+            "            }",
+            "        }",
+            "    }",
+            "}",
+            "trailing garbage",
+        )
+
+        val info = SteamCMD.parseAppInfoOutput(2430930, sampleLines)
+        assertEquals("Test {With Braces} \"quoted\"", info.name)
+        assertEquals("99999999", info.latestBuildId())
+    }
+
+    @Test
+    fun `VdfParser unescapes backslash before quote in a single pass`() {
+        val parsed = VdfParser.parse("\"k\" \"a\\\\\\\"b\\\\\"")
+        assertEquals("a\\\"b\\", parsed["k"])
+    }
 }

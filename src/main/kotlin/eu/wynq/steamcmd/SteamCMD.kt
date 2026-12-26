@@ -31,13 +31,29 @@ class SteamCMD(steamCmdPath: Path) {
      * @throws IOException if SteamCMD is not installed.
      * @throws SteamCmdExitException if SteamCMD exits with an error code other than 0 or 7.
      */
-    fun runRawAsFlow(commands: List<String>, stripAnsi: Boolean = true): Flow<String> = flow {
+    fun runRawAsFlow(commands: List<String>, stripAnsi: Boolean = true): Flow<String> =
+        runProcessAsFlow(commands, stripAnsi = stripAnsi, usePty = true)
+
+    private fun runProcessAsFlow(
+        commands: List<String>,
+        stripAnsi: Boolean,
+        usePty: Boolean,
+    ): Flow<String> = flow {
         if (!installer.isInstalled()) {
             throw IOException("SteamCMD is not installed at ${installer.installPath}")
         }
 
         val cmdList = buildCommandList(commands)
-        val process = PtyProcessBuilder().setCommand(cmdList.toTypedArray()).start()
+        val process = if (usePty) {
+            PtyProcessBuilder()
+                .setCommand(cmdList.toTypedArray())
+                .setInitialColumns(DEFAULT_PTY_COLUMNS)
+                .start()
+        } else {
+            ProcessBuilder(cmdList)
+                .redirectErrorStream(true)
+                .start()
+        }
         try {
             process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val lineBuilder = StringBuilder()
@@ -100,13 +116,15 @@ class SteamCMD(steamCmdPath: Path) {
         require(appId > 0) { "appId must be positive, got $appId" }
         val lines = mutableListOf<String>()
         withTimeout(timeout) {
-            runRawAsFlow(
+            // Use a plain pipe instead of ConPTY so long VDF values are never soft-wrapped or tab-expanded.
+            runProcessAsFlow(
                 commands = listOf(
                     "login anonymous",
                     "app_info_update 1",
                     "app_info_print $appId",
                 ),
                 stripAnsi = true,
+                usePty = false,
             ).collect { lines.add(it) }
         }
         parseAppInfoOutput(appId, lines)
@@ -187,6 +205,7 @@ class SteamCMD(steamCmdPath: Path) {
 
     companion object {
         private const val READ_BUFFER_SIZE = 4_096
+        private const val DEFAULT_PTY_COLUMNS = 1_024
         private const val STEAMCMD_BENIGN_EXIT_CODE = 7
 
         private val ANSI_REGEX = Regex("""\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(?:\u0007|\u001B\\)|[@-Z\\-_])""")
@@ -266,14 +285,25 @@ class SteamCMD(steamCmdPath: Path) {
             for (i in startIndex until lines.size) {
                 val line = lines[i]
                 builder.appendLine(line)
+                var inQuotes = false
+                var escaped = false
                 for (ch in line) {
-                    if (ch == '{') {
-                        depth++
-                        opened = true
-                    } else if (ch == '}' && opened) {
-                        depth--
-                        if (depth == 0) {
-                            return builder.toString()
+                    if (escaped) {
+                        escaped = false
+                        continue
+                    }
+                    when (ch) {
+                        '\\' -> if (inQuotes) escaped = true
+                        '"' -> inQuotes = !inQuotes
+                        '{' -> if (!inQuotes) {
+                            depth++
+                            opened = true
+                        }
+                        '}' -> if (!inQuotes && opened) {
+                            depth--
+                            if (depth == 0) {
+                                return builder.toString()
+                            }
                         }
                     }
                 }
