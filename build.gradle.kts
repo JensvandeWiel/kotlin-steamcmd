@@ -32,6 +32,10 @@ val sourcesJar = tasks.register<Jar>("sourcesJar") {
     from(sourceSets.main.get().allSource)
 }
 
+tasks.withType<Jar>().configureEach {
+    from("LICENSE") { into("META-INF") }
+}
+
 publishing {
     publications {
         register<MavenPublication>("gpr") {
@@ -41,6 +45,14 @@ publishing {
 
             from(components["java"])
             artifact(sourcesJar)
+            pom {
+                licenses {
+                    license {
+                        name.set("MIT License")
+                        url.set("https://github.com/JensvandeWiel/kotlin-steamcmd/blob/master/LICENSE")
+                    }
+                }
+            }
         }
     }
     repositories {

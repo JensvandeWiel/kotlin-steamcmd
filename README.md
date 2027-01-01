@@ -12,3 +12,7 @@ A Kotlin application to automate the installation and updating of SteamCMD and g
 
 - JDK 25 or higher
 - Windows OS (SteamCMD installer is Windows-only in this project)
+
+## License
+
+[MIT](LICENSE)
